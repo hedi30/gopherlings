@@ -1,0 +1,97 @@
+[
+  {
+    "name": "077_goroutines",
+    "chapter": "08 Concurrency",
+    "mode": "run",
+    "output": "READY! SET! GO!",
+    "hint": "Before each `go func()`, call `wg.Add(1)`. As the first line inside the goroutine, `defer wg.Done()`.\nAfter the loop and before printing, call `wg.Wait()` so main blocks until every goroutine has finished."
+  },
+  {
+    "name": "078_waitgroup_go",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "wg.Add(1) inside the goroutine runs too late: Wait can see a counter of 0 and return early. go vet reports this.\nReplace `go func() { wg.Add(1); defer wg.Done(); ... }()` with `wg.Go(func() { ... })`. wg.Go does the Add and Done for you."
+  },
+  {
+    "name": "079_channels",
+    "chapter": "08 Concurrency",
+    "mode": "run",
+    "output": "pong got 1\nping got 2\npong got 3\nping got 4\npong got 5\nping got 6\ngame over\nfinal score: 6",
+    "hint": "1) `ponger(ping, pong)` runs ponger in main's own goroutine, so main blocks inside it forever waiting on ping. Start it with `go`.\n2) The mailbox is unbuffered, so main's first send waits for a receiver that never comes (main itself is the receiver). Give it room for two values: `make(chan string, 2)`."
+  },
+  {
+    "name": "080_close_range",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "hint": "In Countdown, `close(ch)` after the loop, inside the goroutine. The sender is the one that closes.\nIn Sum, len(ch) of an unbuffered channel is always 0. Use `for v := range ch { total += v }`, which stops when the channel is closed."
+  },
+  {
+    "name": "081_select",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "hint": "When `ok` is false the channel is closed, and receiving from it will be ready again immediately, forever.\nSet that channel variable to nil (`a = nil` / `b = nil`). Its select case is then never chosen, and the loop condition `a != nil || b != nil` can become false."
+  },
+  {
+    "name": "082_timeouts",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "hint": "Add a second case to each select:\n  Within: `case <-time.After(d): return 0, ErrTimeout`\n  Await:  `case <-ctx.Done(): return 0, ctx.Err()`\nThen fix the leak: after a timeout nobody receives the result, so make both channels buffered: `make(chan int, 1)`."
+  },
+  {
+    "name": "083_mutex",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "go vet complains that Count passes a lock by value: give it a pointer receiver, `func (t *Tally) Count`.\nVote writes the map without the lock. Start it with `t.mu.Lock()` and `defer t.mu.Unlock()`."
+  },
+  {
+    "name": "084_atomic",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "import \"sync/atomic\" and make both fields `atomic.Int64`.\nInc: `s.requests.Add(1)`. Requests and Peak: `.Load()`.\nObserve: loop { old := s.peak.Load(); if v <= old { return }; if s.peak.CompareAndSwap(old, v) { return } }."
+  },
+  {
+    "name": "085_once",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "Two ways:\n  var once sync.Once  and inside Config: `once.Do(func() { config = loadConfig() })`, then return config.\n  Or replace the variable and function with  `var Config = sync.OnceValue(loadConfig)`.\nDon't load in init(): the config must stay lazy."
+  },
+  {
+    "name": "086_worker_pool",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "wg.Wait() blocks main before it starts receiving, while the workers are blocked sending to results. Nobody can move.\nRun the wait-and-close in its own goroutine: `go func() { wg.Wait(); close(results) }()`. Then the range loop below collects results as they arrive."
+  },
+  {
+    "name": "087_pipeline",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "Each forwarder must NOT close out. Track the forwarders with a sync.WaitGroup (`wg.Go(func() { for v := range in { out <- v } })`),\nthen start one extra goroutine that does `wg.Wait(); close(out)`. With zero inputs, that closes out right away."
+  },
+  {
+    "name": "088_context_cancel",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "FirstN: `cancel` is unused. Add `defer cancel()` right after creating the context.\nNaturals: start the goroutine with `defer close(out)`, and replace the bare send with\n  select { case out <- n: case <-ctx.Done(): return }"
+  },
+  {
+    "name": "089_first_error",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "Inside Go, when task returns an error, record it only once and cancel the others:\n  g.once.Do(func() { g.err = err; g.cancel(err) })\nThe Once makes the write safe, keeps the first error, and the cancel unblocks the tasks waiting on ctx.Done()."
+  },
+  {
+    "name": "090_quiz_downloader",
+    "chapter": "08 Concurrency",
+    "mode": "test",
+    "race": true,
+    "hint": "One design:\n  ctx, cancel := context.WithCancelCause(ctx); defer cancel(nil)\n  sem := make(chan struct{}, limit); results := make([][]byte, len(urls))\n  fail := func(err error) { once.Do(func() { firstErr = err; cancel(err) }) }\n  for i, u := range urls {\n    select { case sem <- struct{}{}: case <-ctx.Done(): }\n    if ctx.Err() != nil { break }\n    wg.Go(func() { defer func() { <-sem }(); body, err := f.Fetch(ctx, u); if err != nil { fail(fmt.Errorf(\"fetch %s: %w\", u, err)); return }; results[i] = body })\n  }\n  wg.Wait(), then return firstErr if set, else the caller's ctx.Err() if set, else results."
+  }
+]

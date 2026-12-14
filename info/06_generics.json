@@ -1,0 +1,56 @@
+[
+  {
+    "name": "059_generic_functions",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "Type parameters go in square brackets right after the function name: `func Reverse[T any](s []T) []T`.\nYou can't return nil as a T. Declare `var zero T` and return that.\nMapSlice uses two type parameters, so declare both: `[T, U any]`."
+  },
+  {
+    "name": "060_constraints",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "== and map keys need `comparable`, and < needs `cmp.Ordered` (add `import \"cmp\"`).\nIndex and Counts are also used with a struct type. Structs can be comparable, but they are never ordered, so cmp.Ordered won't work for those two."
+  },
+  {
+    "name": "061_union_constraints",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "Put a tilde before each type in Number: `~int | ~int32 | ~int64 | ~float32 | ~float64`. That lets Celsius (underlying type float64) and Meters (underlying type int) in.\nIn Average, convert the length: `Sum(xs) / T(len(xs))`. Return 0 first when len(xs) == 0, or ints will panic and floats will give NaN."
+  },
+  {
+    "name": "062_generic_types",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "The receiver must name the type parameter: `func (s *Stack[T]) Push(v T)`.\nMethods can't declare new type parameters. Turn Map into a function: `func MapStack[T, U any](s *Stack[T], f func(T) U) *Stack[U]`."
+  },
+  {
+    "name": "063_slices_maps",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "HasRole: `slices.Contains(roles, role)`.\nUnique: Clone, then Sort, then Compact. Compact only removes neighbours, and Sort would otherwise clobber the caller's slice.\nSortedKeys: `slices.Sorted(maps.Keys(m))`.\nByPosition: `maps.Collect(slices.All(names))`. Remember to import \"maps\"."
+  },
+  {
+    "name": "064_iterators",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "An iter.Seq[int] is a `func(yield func(int) bool)`, so the yield parameter needs that `bool` result.\nInside the loop, write `if !yield(i) { return }`.\nSum: `for v := range seq { total += v }`."
+  },
+  {
+    "name": "065_iter_seq2",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "In Lines, start the iterator func with `defer src.Close()` and change the yield call to `if !yield(n, line) { return }`. Then delete the src.Close() at the end.\nIn Find, `for line := range seq` gets only the KEY, which is the line number. Use `for n, line := range seq` and return n."
+  },
+  {
+    "name": "066_iter_adapters",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "Map works like Filter: return func(yield func(U) bool) { for v := range seq { if !yield(f(v)) { return } } }.\nTake: return right away if n <= 0. After each successful yield, do i++ and return once i == n, before the loop pulls the next value."
+  },
+  {
+    "name": "067_quiz_generics",
+    "chapter": "06 Generics & Iterators",
+    "mode": "test",
+    "hint": "NewSet: Add writes to a nil map. Use `&Set[T]{m: make(map[T]struct{})}`.\nAll: `if !yield(v) { return }`.\nSorted calls slices.Sorted, which needs `T cmp.Ordered`.\nUnion: start from `maps.Clone(s.m)` and then `maps.Copy` other's map into it. Or Add every value of s.All() and other.All() to a fresh NewSet."
+  }
+]

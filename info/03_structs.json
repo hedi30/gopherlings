@@ -1,0 +1,68 @@
+[
+  {
+    "name": "031_structs",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "run",
+    "output": "3 4\n\"\" 0 false\n{Name:Gordon Age:13 Admin:true}",
+    "hint": "A literal is either all keyed (`Point{X: 3, Y: 4}`) or all positional (every field, in order). Use keyed fields: `Gopher{Name: \"Gordon\", Age: 13}`.\nThe field is `Admin`, with a capital A."
+  },
+  {
+    "name": "032_anonymous_structs",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "run",
+    "output": "gopherlings true\nlen(\"go\") = 2, want 2, ok=true\nlen(\"gopher\") = 6, want 6, ok=true\nlen(\"\") = 0, want 0, ok=true",
+    "hint": "The loop reads c.word and c.want, and the elements are {\"go\", 2}. So the struct needs `word string` and `want int`, in that order."
+  },
+  {
+    "name": "033_pointers",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "run",
+    "output": "x = 42\nnil pointer? true\nGordon is 14",
+    "hint": "To change the int that p points at, dereference it: `*p++`.\nbirthday gets a copy of the struct. Make it take `*Gopher` and call it with `birthday(&g)`."
+  },
+  {
+    "name": "034_methods",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "test",
+    "hint": "A method puts the receiver before the name: `func (r Rect) Area() float64`.\nThe perimeter is 2*(W+H).\n`func (c Celsius) Fahrenheit() float64 { return float64(c)*9/5 + 32 }`: convert c to float64 first."
+  },
+  {
+    "name": "035_pointer_receivers",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "test",
+    "hint": "`func (c Counter) Inc()` increments a copy. Use `func (c *Counter) Inc()`.\nTo follow the don't-mix rule, Value needs a pointer receiver too, even though it only reads."
+  },
+  {
+    "name": "036_embedding",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "run",
+    "output": "Rex\nI am Rex\nI am Rex, a beagle\nRex says woof\nHello, Rex",
+    "hint": "Embed the type with no field name: `type Dog struct { Animal; Breed string }`. The field is then called `Animal`, so the literal becomes `Dog{Animal: Animal{...}, ...}`.\nA Dog is not an Animal: call `greet(d.Animal)`."
+  },
+  {
+    "name": "037_constructors",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "test",
+    "hint": "\"errors\" imported and not used: Go rejects unused imports. Once you call errors.New, the error goes away.\nCheck the bad cases at the top and return early: `if owner == \"\" { return nil, errors.New(\"...\") }`. Do the same for initial < 0.\nIn Deposit, return an error when amount <= 0, before you touch the balance."
+  },
+  {
+    "name": "038_zero_value",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "test",
+    "race": true,
+    "hint": "The zero value of a pointer field is nil, so `l.mu.Lock()` panics. Declare the fields as values: `mu sync.Mutex` and `buf bytes.Buffer`. Their zero values are ready to use."
+  },
+  {
+    "name": "039_struct_keys",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "run",
+    "output": "squares visited: 9\nback at start: false\nfinal position: [1 1]",
+    "hint": "A slice field makes Pos non-comparable. Use a fixed-size array: `Coords [2]int`, and write the literals as `[2]int{x, y}`."
+  },
+  {
+    "name": "040_quiz_structs",
+    "chapter": "03 Structs, Pointers & Methods",
+    "mode": "test",
+    "hint": "1. A []string field makes Book unusable as a map key. Make Author a plain string.\n2. Embed History (`History`, with no field name) so that l.Events() and l.Record(...) are promoted.\n3. A nil map panics on write. NewLibrary must `make` the copies map.\n4. Checkout has a value receiver. The map change is visible because maps are references, but the History append happens on a copy and is lost. Use `*Library`."
+  }
+]

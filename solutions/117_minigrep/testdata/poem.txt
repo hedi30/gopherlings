@@ -1,0 +1,6 @@
+The Gopher's Lament
+In the land of goroutines, the channels flow,
+a gopher waits where the select cases go.
+No generics, they said, for a decade or so,
+then Go 1.18 arrived (and now we know).
+THE END

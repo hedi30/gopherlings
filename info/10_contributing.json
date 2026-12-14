@@ -1,0 +1,67 @@
+[
+  {
+    "name": "103_gofmt",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "run",
+    "gofmt": true,
+    "output": "rsc        maintainer   9000\nnewcomer   contributor  1\n--------------------",
+    "hint": "Run `gofmt -w exercises/103_gofmt` (or `go fmt ./exercises/103_gofmt`) and save.\n`gofmt -d exercises/103_gofmt` shows what it changes."
+  },
+  {
+    "name": "104_go_vet",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "run",
+    "output": "ada: 2 visits\nbob: 1 visits\ntotal: 3\nstatus: busy",
+    "hint": "Hit needs a pointer receiver: func (c *Counter) Hit(...).\nDelete the line after `return \"busy\"`: it can never run.\nThe Printf arguments are name (a string, %s) then a count (%d).\nUse fmt.Printf(\"total: %d\\n\", total), or fmt.Println(\"total:\", total)."
+  },
+  {
+    "name": "105_doc_comments",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "test",
+    "hint": "Add `// Package shapes ...` directly above `package shapes`, with no blank line between.\nDocument Circle.Area, Rect and Total. Every doc starts with the name: `// Circle is ...`, `// Area returns ...`.\nRewrite the two comments that start with \"this is\" and \"Returns\"."
+  },
+  {
+    "name": "106_internal_packages",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "test",
+    "hint": "Import the full path: \"gopherlings/exercises/106_internal_packages/internal/base62\".\nThen rename encode to Encode in internal/base62/base62.go, so the other package can call it."
+  },
+  {
+    "name": "107_api_design",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "test",
+    "hint": "New should return *Store. Delete the Storer interface; consumers can declare their own.\nRename Data to data (and its uses).\nLoad should take r io.Reader and pass it to bufio.NewScanner. Fix the imports (\"io\" in, \"os\" out)."
+  },
+  {
+    "name": "108_functional_options",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "test",
+    "hint": "Set the defaults in the struct literal first, then apply the options, so options override the defaults.\nAdd `func WithMaxConns(n int) Option { return func(s *Server) { s.maxConns = n } }`."
+  },
+  {
+    "name": "109_dependency_injection",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "test",
+    "hint": "Give Notifier two fields, now func() time.Time and out io.Writer, and set them in NewNotifier(now func() time.Time, out io.Writer).\nIn Notify, use n.now() instead of time.Now() and fmt.Fprintf(n.out, ...) instead of fmt.Printf."
+  },
+  {
+    "name": "110_error_conventions",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "test",
+    "hint": "ErrInvalidPort: errors.New(\"invalid port\").\nParsePort: fmt.Errorf(\"parse port %q: %w\", s, ErrInvalidPort).\nLoadPort: fmt.Errorf(\"load port: %w\", err) for the read error. Wrap the ParsePort error with the path: fmt.Errorf(\"load port from %s: %w\", path, err)."
+  },
+  {
+    "name": "111_context_first",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "test",
+    "hint": "FetchAll(ctx context.Context, urls []string, fetch FetchFunc). Check `if err := ctx.Err(); err != nil { return bodies, err }` at the top of each iteration, and pass ctx to fetch.\nSleep: create t := time.NewTimer(d), defer t.Stop(), then select on <-ctx.Done() (return ctx.Err()) and <-t.C (return nil)."
+  },
+  {
+    "name": "112_first_pr",
+    "chapter": "10 Idioms & Contributing",
+    "mode": "test",
+    "gofmt": true,
+    "editable_tests": true,
+    "hint": "First add the issue's reproduction to regressionCases in regression_test.go, e.g.\n{\"#42 rc.10 after rc.9\", []string{\"v1.9.3\", \"v2.0.0-rc.9\", \"v2.0.0-rc.10\"}, \"2.0.0-rc.10\"}.\nCompare is fine: TestComparePreIdentifiers passes. Print MustParse(\"2.0.0-rc.10\").Pre. You should see [rc 10], but you get something else.\nThe bug is in splitIdentifiers in parse.go: it splits on the wrong separator constant."
+  }
+]

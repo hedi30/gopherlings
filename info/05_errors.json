@@ -1,0 +1,51 @@
+[
+  {
+    "name": "051_errors",
+    "chapter": "05 Errors",
+    "mode": "run",
+    "output": "age: 42\nerror: age cannot be negative\nerror: strconv.Atoi: parsing \"abc\": invalid syntax",
+    "hint": "strconv.Atoi returns two values: `n, err := strconv.Atoi(s)`. Right after it: `if err != nil { return 0, err }`. Ignoring err with `_` would print `age: 0` for \"abc\"."
+  },
+  {
+    "name": "052_sentinel_errors",
+    "chapter": "05 Errors",
+    "mode": "test",
+    "hint": "Declare `ErrEmptyKey = errors.New(\"store: empty key\")` next to ErrNotFound.\nIn Get, return the sentinels themselves: `return \"\", ErrNotFound`. Also check for `key == \"\"` first and return ErrEmptyKey."
+  },
+  {
+    "name": "053_wrapping",
+    "chapter": "05 Errors",
+    "mode": "test",
+    "hint": "`return 0, fmt.Errorf(\"config: parsing PORT %q: %w\", s, err)`. It has to be %w and not %v, so that the original *strconv.NumError stays reachable through errors.Unwrap."
+  },
+  {
+    "name": "054_errors_is",
+    "chapter": "05 Errors",
+    "mode": "test",
+    "hint": "LoadProfile wraps with %v, which cuts the chain. Use %w.\nIn StatusCode, replace `err == ErrNotFound` with `errors.Is(err, ErrNotFound)`, and do the same for ErrForbidden."
+  },
+  {
+    "name": "055_errors_as",
+    "chapter": "05 Errors",
+    "mode": "test",
+    "hint": "Add `func (e *FieldError) Error() string { return e.Field + \": \" + e.Msg }`. Until then, vet complains that %w gets an arg that isn't an error.\nIn BadField: `var fe *FieldError; if errors.As(err, &fe) { return fe.Field, true }`. You can also use `errors.AsType[*FieldError](err)`."
+  },
+  {
+    "name": "056_errors_join",
+    "chapter": "05 Errors",
+    "mode": "test",
+    "hint": "Collect the errors in a slice instead of returning: `var errs []error`, then `errs = append(errs, ErrNoName)` and so on. Finish with `return errors.Join(errs...)`, which returns nil when errs is empty."
+  },
+  {
+    "name": "057_panic_recover",
+    "chapter": "05 Errors",
+    "mode": "test",
+    "hint": "Calling recover() at the top of a function does nothing. Wrap it in `defer func() { if r := recover(); r != nil { err = ... } }()`. It sets the named result err.\nMustAtoi: `n, err := strconv.Atoi(s); if err != nil { panic(err) }`."
+  },
+  {
+    "name": "058_deferred_close",
+    "chapter": "05 Errors",
+    "mode": "test",
+    "hint": "Name the result: `(err error)`. Replace `defer w.Close()` with `defer func() { if cerr := w.Close(); cerr != nil && err == nil { err = cerr } }()`.\nThe `err == nil` check keeps an earlier write error from being overwritten."
+  }
+]

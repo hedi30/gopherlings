@@ -1,0 +1,65 @@
+[
+  {
+    "name": "068_table_tests",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "Loop body: `if got := Slugify(tc.in); got != tc.want { t.Errorf(\"Slugify(%q) = %q, want %q\", tc.in, got, tc.want) }`. Delete the TODO line with `_ = tc` and the t.Fatal.\nCases that catch the mutants: some upper case (\"Hello World\"), a digit (\"Go 1.27\"), a run of separators (\"rock & roll\"), and separators at the ends (\"  hi  \").\nWork out every `want` from the rules. Don't guess: meta_test.go checks each one against the real Slugify."
+  },
+  {
+    "name": "069_subtests",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "Wrap the body: `t.Run(tc.name, func(t *testing.T) { ... })`. Inside the closure, `continue` becomes `return`.\nAfter that, only the \"negative\" subtest fails. ParseSize accepts \"-1K\". Return an error when n < 0.\nTry running one case alone: go test -run 'TestParseSize/negative' -v ./exercises/069_subtests"
+  },
+  {
+    "name": "070_test_helpers",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "Every helper starts with `t.Helper()`.\nassertEqual: `t.Errorf(\"got %v, want %v\", got, want)`.\nassertNoError: `t.Fatalf(\"unexpected error: %v\", err)`.\nassertErrorIs: `if !errors.Is(err, target) { t.Errorf(\"got error %v, want %v\", err, target) }`, and import \"errors\"."
+  },
+  {
+    "name": "071_examples",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "The doc comment says words ending in x or s get \"es\", so the Output should say `2 boxes` and `0 buses`.\nExampleList: print plural.List of 1, 2 and 3 words with fmt.Println, then add\n// Output:\n// Go\n// Rust and Zig\n// Go, Rust and Zig"
+  },
+  {
+    "name": "072_fakes",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "session.go: `type Clock interface { Now() time.Time }`, a `systemClock struct{}` whose Now returns time.Now(), and a `clock Clock` field in Store. NewStore calls NewStoreWithClock(ttl, systemClock{}). Create uses s.clock.Now(), and Valid uses s.clock.Now().Sub(created) instead of time.Since.\nsession_test.go: `func (c *fakeClock) Now() time.Time { return c.now }` and `func (c *fakeClock) Advance(d time.Duration) { c.now = c.now.Add(d) }`."
+  },
+  {
+    "name": "073_httptest",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "Replace the t.Fatal with these checks:\n- rec.Header().Get(\"Content-Type\") == \"application/json\"\n- decode rec.Body into a struct { Greeting string `json:\"greeting\"` } and compare it to \"Hello, Ada!\"\n- a new recorder for GET \"/greet\" gives rec.Code == http.StatusBadRequest\n- a new recorder for POST \"/greet?name=Ada\" gives http.StatusMethodNotAllowed and rec.Header().Get(\"Allow\") == \"GET\""
+  },
+  {
+    "name": "074_test_files",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "Golden file: go test ./exercises/074_test_files -run TestSummaryGolden -update, then look at testdata/summary.golden.\nnewJournal: `path := filepath.Join(t.TempDir(), \"journal.log\")` and drop the MkdirAll. After Open succeeds, add `t.Cleanup(func() { j.Close() })`. A defer would close the journal before the test can use it."
+  },
+  {
+    "name": "075_fuzzing",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "Add a non-ASCII seed such as \"héllo, 世界\".\nAdd a property in checkReverse: `if !utf8.ValidString(rev) { t.Errorf(...) }`.\nFix Reverse by swapping runes instead of bytes: `r := []rune(s)` ... `return string(r)`."
+  },
+  {
+    "name": "076_benchmarks",
+    "chapter": "07 Testing",
+    "mode": "test",
+    "editable_tests": true,
+    "hint": "benchJoin: `words := makeWords(1000)` goes BEFORE the loop, and the loop becomes `for b.Loop() { join(words, \" \") }`. Add b.ReportAllocs() too.\nJoinBuilder: add up the total length (all the words plus len(sep)*(len(words)-1)), call b.Grow(n) on a strings.Builder, WriteString each part, and return b.String().\nThen try: go test -run '^$' -bench . -benchmem ./exercises/076_benchmarks"
+  }
+]

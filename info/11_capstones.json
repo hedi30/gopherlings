@@ -1,0 +1,74 @@
+[
+  {
+    "name": "113_wordfreq",
+    "chapter": "11 Capstone Projects",
+    "mode": "run",
+    "stdin": "The cat and the hat.\nThe CAT sat; the hat didn't.\n'Twas a cat's hat -- and a café's cat!\n\nnaïve Naïve naïve 42 42\n",
+    "args": [
+      "-n",
+      "5"
+    ],
+    "output": "24 words, 12 unique\n   4 the\n   3 cat\n   3 hat\n   3 naïve\n   2 42",
+    "hint": "isWordRune: unicode.IsLetter(r) || unicode.IsDigit(r) || r == '\\''.\nCount: bufio.NewScanner(r); for each sc.Text(), strings.FieldsFunc(line, func(r rune) bool { return !isWordRune(r) }), then strings.Trim(w, \"'\"), skip \"\", count strings.ToLower(w). Return sc.Err().\nTop: build a []WordCount, slices.SortFunc by cmp.Compare(b.Count, a.Count) then cmp.Compare(a.Word, b.Word), and slice to all[:n] if 0 < n < len(all)."
+  },
+  {
+    "name": "114_lru_cache",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "race": true,
+    "hint": "Every method starts with c.mu.Lock(); defer c.mu.Unlock().\nGet: el, ok := c.items[key]; c.ll.MoveToFront(el); return el.Value.(*entry[K, V]).value.\nPut: existing -> update value + MoveToFront; new -> c.items[key] = c.ll.PushFront(&entry[K, V]{key, value}); if c.ll.Len() > c.capacity, remove c.ll.Back() from the list AND the map, then call onEvict.\nDelete: c.ll.Remove(el) + delete(c.items, key).\nAll: copy the entries into a slice under the lock, unlock, then range over the copy and `if !yield(k, v) { return }`."
+  },
+  {
+    "name": "115_rate_limiter",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "race": true,
+    "hint": "refill: now := l.clock.Now(); if elapsed := now.Sub(l.last); elapsed > 0 { l.tokens = min(float64(l.burst), l.tokens+elapsed.Seconds()*l.rate) }; l.last = now.\nAllowN/Tokens/Delay: lock, refill, then decide.\ndelayLocked: 0 if tokens >= 1, else time.Duration(math.Ceil((1-l.tokens)/l.rate*float64(time.Second))).\nWait: loop { check ctx.Err(); lock+refill; take a token and return if there is one; d := delayLocked(); unlock; select { case <-ctx.Done(): return ctx.Err(); case <-l.clock.After(d): } }.\nMiddleware: if l.Allow() call next; else set Retry-After to strconv.Itoa(max(1, int(math.Ceil(l.Delay().Seconds())))) and http.Error(w, \"rate limit exceeded\", http.StatusTooManyRequests)."
+  },
+  {
+    "name": "116_calculator",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "hint": "Tokenize: a for loop over i with a switch: whitespace -> i++; isDigit -> eat digits, then optionally '.' + at least one digit; isLetter -> eat letters/digits; else look up singles[c] or return &Error{Pos: i, Msg: fmt.Sprintf(\"unexpected character %q\", rune(c))}. Append Token{Kind: EOF, Pos: len(src)} at the end.\nexpr/term: x := next-tighter rule; for the peeked kind is one of mine { op := p.next(); y := ...; x = &Binary{Op: op.Kind, X: x, Y: y, At: op.Pos} }.\nunary: if Minus/Plus, consume and recurse into unary; else power. power: primary, then if Caret: consume and parse the exponent with p.unary().\nprimary: tok := p.next(); switch on Number (strconv.ParseFloat), Ident, LParen (expr then require RParen or return &Error{Pos: closing.Pos, Msg: `expected \")\"`}); default p.unexpected(tok).\nEval: a type switch, recursing for Unary/Binary; check y == 0 for Slash and Percent."
+  },
+  {
+    "name": "117_minigrep",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "hint": "parseArgs: fs := flag.NewFlagSet(\"minigrep\", flag.ContinueOnError); fs.SetOutput(stderr); fs.BoolVar(&o.ignoreCase, \"i\", false, \"...\") and so on; if fs.NArg() < 2 print usage to stderr and return an error; o.pattern = fs.Arg(0); o.files = fs.Args()[1:].\ncompile: QuoteMeta if fixed, prefix \"(?i)\" if ignoreCase, regexp.Compile.\nRun: on any parse error return 2; bad regexp -> fmt.Fprintf(stderr, \"minigrep: bad pattern: %v\\n\", err), return 2; for each file call searchFile(name, re, o, len(o.files) > 1, stdout), sum the counts, print \"minigrep: %v\" for errors and remember them; return 2 if any error, else 0 if any selected, else 1.\nsearch: bufio.Scanner, lineNo from 1, skip lines where re.MatchString(line) == o.invert, print prefix + optional \"N:\" + line unless countOnly; with countOnly print prefix + count at the end."
+  },
+  {
+    "name": "118_kv_store",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "race": true,
+    "hint": "expired: !it.expires.IsZero() && !now.Before(it.expires).\nSet: compute expires = s.now().Add(ttl) only if ttl > 0; store under Lock. Get/TTL/Keys: RLock and skip expired entries. Delete: remove the entry, but return true only if it was not expired. Sweep: Lock, range over the map and delete the expired entries (allowed during range).\nNewHandler: mux := http.NewServeMux(); mux.HandleFunc(\"GET /kv\", h.list); \"GET /kv/{key}\", \"PUT /kv/{key}\", \"DELETE /kv/{key}\"; return mux.\nput: r.Body = http.MaxBytesReader(w, r.Body, maxBody); dec := json.NewDecoder(r.Body); dec.DisallowUnknownFields(); decode into putRequest; check req.Value == nil and req.TTLSeconds < 0; Set with time.Duration(req.TTLSeconds * float64(time.Second)); w.WriteHeader(http.StatusNoContent).\nget: ttl_seconds = int(math.Ceil(ttl.Seconds())), which is 0 (omitted) when there is no expiry."
+  },
+  {
+    "name": "119_crawler",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "race": true,
+    "hint": "Crawl: seen := map[string]bool{start: true}; level := []string{start}; for depth := 0; len(level) > 0 && ctx.Err() == nil; depth++ { res, links := fetchLevel(...); append res; if depth == maxDepth break; build next from unseen links, marking them seen }. Then slices.SortFunc by URL and return results, ctx.Err().\nfetchLevel: sem := make(chan struct{}, conc); for i, u := range urls { select { case sem <- struct{}{}: case <-ctx.Done(): break out of the loop }; if ctx.Err() != nil { <-sem; break }; started[i] = true; wg.Go(func() { defer func() { <-sem }(); ls, err := f.Fetch(ctx, u); results[i] = Result{u, depth, err}; if err == nil { links[i] = ls } }) }; wg.Wait(); return only the started results.\nUse a labeled break (`loop:` ... `break loop`) to leave the for loop from inside the select."
+  },
+  {
+    "name": "120_pubsub",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "race": true,
+    "hint": "Subscribe: s := &Subscription[T]{broker: b, topic: topic, ch: make(chan T, max(1, buffer))}; Lock; return nil, ErrClosed if closed; create b.topics[topic] if nil; add s; Unlock; then s.stop = context.AfterFunc(ctx, func() { b.remove(s) }).\nPublish: RLock; ErrClosed if closed; for s := range b.topics[topic] { select { case s.ch <- msg: delivered++; default: s.dropped.Add(1) } }.\nremove: Lock; if s is not in b.topics[s.topic] return false; delete it (and the topic's map if it is now empty); close(s.ch); return true.\nClose: Lock; return if already closed; closed = true; close every subscriber's channel; empty b.topics.\nCancel: s.broker.remove(s); if s.stop != nil { s.stop() }."
+  },
+  {
+    "name": "121_config_parser",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "hint": "Parse: for i, text := range strings.Split(src, \"\\n\") { c := &cursor{text: strings.TrimSuffix(text, \"\\r\"), line: i + 1}; if c.done() continue; if c.peek() == '[' { start := c.pos; parseSection; check for duplicates with c.errAt(start, ...) }; else keyPos := c.pos; key := c.name() (\"\" -> c.errf(\"expected key\")); skipSpace; require '='; parseValue; require c.done() or \"unexpected text after value\"; prefix with section + \".\"; check for duplicates at keyPos }.\nparseValue: skipSpace; switch c.peek(): 0 or '#' -> expected value; '\"' -> parseString; '[' -> parseList; otherwise read the bare word up to \" \\t,]#\", then true/false or strconv.ParseInt(word, 10, 64), with c.errAt(start, \"invalid value %q\", word) on failure.\nparseString: remember open := c.pos; handle '\"', '\\\\' (look at c.text[c.pos+1]), and other bytes; if the line runs out, c.errAt(open, \"unterminated string\").\nparseList: List: []Value{} (non-nil); loop: skipSpace; ']' ends it; '[' is nested; parse an element and compare its Kind with the first; then ',' or ']' or error.\nget: fmt.Errorf(\"config: %w: %q\", ErrNotFound, key) / fmt.Errorf(\"config: key %q (line %d) is %v, not %v\", ...)."
+  },
+  {
+    "name": "122_job_queue",
+    "chapter": "11 Capstone Projects",
+    "mode": "test",
+    "race": true,
+    "hint": "Backoff: d := base; repeat attempt-1 times: stop if maxDelay > 0 && d >= maxDelay, or if d > math.MaxInt64/2; else d *= 2. Then cap at maxDelay.\nSubmit: Lock; ErrClosed if closed; j := &job{id: fmt.Sprintf(\"job-%d\", q.nextID+1), ...}; select { case q.jobs <- j: default: return \"\", ErrQueueFull }; q.nextID++; q.byID[j.id] = j.\nShutdown: Lock; if !q.closed { q.closed = true; close(q.jobs) }; Unlock; done := make(chan struct{}); go func() { q.wg.Wait(); close(done) }(); select { case <-done: q.cancel(); return nil; case <-ctx.Done(): q.cancel(); <-done; return ctx.Err() }.\nrun: func (q *Queue) run(payload string) (err error) { defer func() { if r := recover(); r != nil { err = fmt.Errorf(\"panic: %v\", r) } }(); return q.handler(q.ctx, payload) }.\nprocess: follow the README pseudo-code. Use q.update(j, state, attempt, err) for every change, and q.log.Warn(\"job attempt failed\", \"id\", j.id, \"attempt\", attempt, \"retry_in\", delay.String(), \"error\", err.Error()) etc.\nHTTP: decode {\"payload\"} strictly (DisallowUnknownFields) and answer 202 {\"id\"}; any Submit error -> 503 {\"error\": err.Error()}."
+  }
+]

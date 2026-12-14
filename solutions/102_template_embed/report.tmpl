@@ -1,0 +1,5 @@
+Release report for {{.Project | upper}}
+{{range .Assets -}}
+- {{.Name}}: {{.Downloads}} downloads{{if .Latest}} (latest){{end}}
+{{end -}}
+Total: {{.Total}}

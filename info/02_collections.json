@@ -1,0 +1,92 @@
+[
+  {
+    "name": "017_arrays",
+    "chapter": "02 Collections & Strings",
+    "mode": "run",
+    "output": "orig: [1 2 3]\ndoubled: [2 4 6]\norig now: [100 2 3]\nbackup: [1 2 3]\nbackup unchanged? true\nlen: 3",
+    "hint": "double gets a COPY of the array. Make it return `[3]int` (`return a`) and write `doubled := double(orig)`.\n[3]int and [4]int are different types, so compare with `[3]int{1, 2, 3}`."
+  },
+  {
+    "name": "018_slices",
+    "chapter": "02 Collections & Strings",
+    "mode": "run",
+    "output": "[2 3 5] [11 13] [5 7]\nlen/cap middle: 2 4\nlen/cap capped: 2 2\nprimes: [2 3 500 7 11 13]",
+    "hint": "primes[:3], primes[4:], primes[2:4].\nFor capped use a full slice expression primes[2:4:4]: its cap is max - lo = 2."
+  },
+  {
+    "name": "019_append",
+    "chapter": "02 Collections & Strings",
+    "mode": "test",
+    "hint": "`make([]int, n)` already holds n zeros. Use `make([]int, 0, n)`: length 0, capacity n.\nYou must keep what append returns: `out = append(out, x)`."
+  },
+  {
+    "name": "020_slice_aliasing",
+    "chapter": "02 Collections & Strings",
+    "mode": "test",
+    "hint": "WithItem: append to a copy, e.g. `out := slices.Clone(list); return append(out, item)` (and import \"slices\").\nWithout: build a fresh slice with `make([]string, 0, len(list)-1)`, then append list[:i]... and list[i+1:]... to it."
+  },
+  {
+    "name": "021_copy",
+    "chapter": "02 Collections & Strings",
+    "mode": "run",
+    "output": "copied 5 -> [99 2 3 4 5] src still [1 2 3 4 5]\nhead: [1 2]\ninserted: [1 2 0 3 4 5]",
+    "hint": "copy never grows dst. A nil dst gets 0 elements, so create it with `make([]int, len(src))`.\nThe destination comes first: `copy(head, src)`."
+  },
+  {
+    "name": "022_nil_slices",
+    "chapter": "02 Collections & Strings",
+    "mode": "test",
+    "hint": "IsEmpty: `return len(s) == 0`. That covers nil and non-nil empty slices.\nEvensJSON: start with a non-nil slice, `out := []int{}` (or make([]int, 0)), so json.Marshal writes [] and not null."
+  },
+  {
+    "name": "023_maps",
+    "chapter": "02 Collections & Strings",
+    "mode": "test",
+    "hint": "Status: `n, ok := stock[item]` and `if !ok { return \"unknown item\" }` before you check for 0.\nSell: return false when the count is <= 0 (a missing key reads as 0) BEFORE you touch the map. `stock[item]--` alone inserts missing keys and goes negative."
+  },
+  {
+    "name": "024_nil_maps",
+    "chapter": "02 Collections & Strings",
+    "mode": "run",
+    "output": "lookup in nil map: 0 len: 0\ngo: 3 zig: 1 rust: 1 c: 0\ndistinct: 3",
+    "hint": "`var counts map[string]int` is a nil map, and writing to it panics. Use `counts := make(map[string]int)` (or `map[string]int{}`)."
+  },
+  {
+    "name": "025_map_order",
+    "chapter": "02 Collections & Strings",
+    "mode": "run",
+    "output": "earth: 1\njupiter: 95\nmars: 2\nmercury: 0\nneptune: 16\nsaturn: 146\nuranus: 28\nvenus: 0\ntotal moons: 288",
+    "hint": "maps.Keys returns an iterator, not a slice, so slices.Sort can't sort it.\nReplace both lines with `keys := slices.Sorted(maps.Keys(moons))`."
+  },
+  {
+    "name": "026_string_bytes",
+    "chapter": "02 Collections & Strings",
+    "mode": "run",
+    "output": "bytes: 14\nrunes: 9\nfirst byte: 104 (h)\nworld: 世界\nHéllo, 世界\nhéllo, 世界",
+    "hint": "Count runes with `utf8.RuneCountInString(s)` (import \"unicode/utf8\").\nStrings are immutable: `b := []byte(s)`, set `b[0] = 'H'`, then `shout := string(b)`."
+  },
+  {
+    "name": "027_runes",
+    "chapter": "02 Collections & Strings",
+    "mode": "test",
+    "hint": "Reverse: swap elements of `[]rune(s)` instead of []byte(s).\nTruncate: `for i := range s` gives the byte offset of each rune. Count runes, and when you have seen n of them, return s[:i]. If the loop finishes, return s."
+  },
+  {
+    "name": "028_strings_pkg",
+    "chapter": "02 Collections & Strings",
+    "mode": "test",
+    "hint": "Slug: strings.Fields instead of Split(\" \").\nParseTags: TrimSpace each tag and `continue` on \"\".\nIsShouting: also require a letter, e.g. `strings.ContainsFunc(s, unicode.IsLetter)`.\nCensor: `strings.ReplaceAll(s, word, strings.Repeat(\"*\", len(word)))`."
+  },
+  {
+    "name": "029_builder_strconv",
+    "chapter": "02 Collections & Strings",
+    "mode": "test",
+    "hint": "string(n) makes a one-rune string. Use strconv.Itoa(n) (vet flagged it).\nSumList: `n, err := strconv.Atoi(strings.TrimSpace(part))`, and `if err != nil { return 0, err }`."
+  },
+  {
+    "name": "030_quiz2",
+    "chapter": "02 Collections & Strings",
+    "mode": "test",
+    "hint": "1. Writing to a nil map panics: use make.\n2. Split on spaces misses tabs and newlines: use strings.Fields.\n3. Lower-case each word with strings.ToLower.\n4. Break ties: `cmp.Or(cmp.Compare(counts[b], counts[a]), cmp.Compare(a, b))`.\n5. words[:n] panics when n > len(words): only cut when len(words) > n.\n(Also: string(int) is not strconv.Itoa. Import strconv.)"
+  }
+]

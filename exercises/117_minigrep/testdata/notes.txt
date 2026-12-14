@@ -1,0 +1,3 @@
+TODO: write more tests
+the race detector is your friend
+gofmt is not optional

@@ -1,0 +1,17 @@
+package jobqueue
+
+import "time"
+
+// Backoff returns how long to wait after the given failed attempt
+// (1-based) before trying again: exponential backoff that doubles each
+// time, starting at base and capped at maxDelay (maxDelay <= 0: no cap).
+//
+//	base=1s, max=10s:  attempt 1 -> 1s, 2 -> 2s, 3 -> 4s, 4 -> 8s, 5 -> 10s, 6 -> 10s ...
+//
+// It must never overflow, even for attempt 1000: a time.Duration is an
+// int64 of nanoseconds, and 1s * 2^40 already wraps around to garbage.
+// Attempts below 1 are treated as 1; base <= 0 gives 0.
+func Backoff(attempt int, base, maxDelay time.Duration) time.Duration {
+	// TODO: double in a loop, but check for the cap and for overflow BEFORE doubling.
+	panic("TODO")
+}

@@ -1,0 +1,82 @@
+[
+  {
+    "name": "091_io_composition",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "run",
+    "output": "Don't communicate by sharing memory;\nshare memory by communicating.\nClear is better than clever.\nlines: 3\ncaptured bytes: 97",
+    "hint": "io.Copy(dst, src): the Writer comes first, so it is io.Copy(w, r).\nWrap src in io.LimitReader(src, firstThree) before handing it to io.TeeReader.\nlineCounter.Write needs a pointer receiver (c *lineCounter) and must return len(p), nil."
+  },
+  {
+    "name": "092_bufio_scanner",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "run",
+    "stdin": "buy milk\n\n   walk the gopher  \n# not a todo\nwrite Go code\n",
+    "output": "1. buy milk\n2. walk the gopher\n3. write Go code\n3 todos, 8 words",
+    "hint": "`if sc.Scan()` reads one line. Loop with `for sc.Scan() { ... }`.\nTrim each line with strings.TrimSpace(sc.Text()) before checking it."
+  },
+  {
+    "name": "093_files",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "test",
+    "hint": "WriteLines: return w.Flush() at the end, so the buffered bytes reach the file.\nAppendLine: add os.O_APPEND to the OpenFile flags.\nCountLines: check errors.Is(err, fs.ErrNotExist) BEFORE the generic `if err != nil`."
+  },
+  {
+    "name": "094_json_marshal",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "run",
+    "output": "{\"id\":1,\"name\":\"Ada\",\"email\":\"ada@example.com\",\"tags\":[\"math\",\"engines\"],\"is_admin\":true,\"age\":36}\n{\"id\":2,\"name\":\"Rob\",\"is_admin\":false,\"age\":40}",
+    "hint": "Tag syntax: `json:\"name\"` (no space after the colon).\nUse `json:\"email,omitempty\"`, `json:\"tags,omitempty\"`, `json:\"-\"` for Password and `json:\"is_admin\"` for Admin.\nRename age to Age (exported) so encoding/json can see it, and update the two literals in main."
+  },
+  {
+    "name": "095_json_decode",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "test",
+    "hint": "json.Unmarshal(data, &r): pass a pointer.\nDownloads needs the tag `json:\"download_count\"`.\nNumbers in map[string]any are float64: assert .(float64), then convert with int(...).\nIn SumAmounts: call dec.DisallowUnknownFields(), and `if err == io.EOF { break }` (or errors.Is) before the generic error check."
+  },
+  {
+    "name": "096_time",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "test",
+    "hint": "time.Duration(seconds) * time.Second.\nThe layout for dates is \"2006-01-02\".\nb.Sub(a) is a Duration: use .Hours() / 24, and convert the result to int.\nThe 24-hour clock is \"15\" in a layout, not \"03\"."
+  },
+  {
+    "name": "097_flag",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "run",
+    "args": ["-name", "Gopher", "-times", "2", "-shout", "pizza", "tacos"],
+    "output": "HELLO, GOPHER!\nHELLO, GOPHER!\nleftover args: [pizza tacos]",
+    "hint": "flag.String and flag.Int return pointers: use *name and *times.\nCall flag.Parse() after defining the flags and before using them."
+  },
+  {
+    "name": "098_http_handler",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "test",
+    "hint": "Set the Content-Type header first, then call w.WriteHeader(http.StatusBadRequest), then encode the body.\nAdd a `return` after the error response so the greeting is not written too."
+  },
+  {
+    "name": "099_servemux_api",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "test",
+    "hint": "Register \"GET /items\", \"GET /items/{id}\" and \"PUT /items/{id}\" (s.put).\nr.PathValue(\"id\") must use the same name as the pattern.\nIn list, start with make([]Item, 0, len(s.items)) so an empty list is [], and sort with slices.SortFunc(items, func(a, b Item) int { return strings.Compare(a.ID, b.ID) })."
+  },
+  {
+    "name": "100_http_client",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "test",
+    "hint": "NewClient: &http.Client{Timeout: timeout}.\nGetRepo: req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil), then resp, err := c.Do(req).\nAfter the error check, return an error that includes resp.Status when resp.StatusCode != http.StatusOK."
+  },
+  {
+    "name": "101_slog",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "run",
+    "output": "level=INFO msg=\"server starting\" port=8080\nlevel=DEBUG msg=\"cache miss\" request_id=r-42 key=user:7\nlevel=WARN msg=\"slow query\" request_id=r-42 took=1.5s table=users\nlevel=ERROR msg=\"request failed\" request_id=r-42 status=500 err=\"db: connection refused\"",
+    "hint": "Give the error a key: \"err\", errors.New(...).\nSet Level: slog.LevelDebug in the HandlerOptions.\nIn ReplaceAttr: if a.Key == slog.TimeKey && len(groups) == 0 { return slog.Attr{} }."
+  },
+  {
+    "name": "102_template_embed",
+    "chapter": "09 Standard Library & I/O",
+    "mode": "run",
+    "output": "Release report for GOPHERLINGS\n- linux-amd64.tar.gz: 120 downloads (latest)\n- darwin-arm64.tar.gz: 80 downloads\n- windows-amd64.zip: 15 downloads\nTotal: 215",
+    "hint": "The directive is `//go:embed report.tmpl`, with no space after //.\nRegister the function before parsing: template.New(\"report\").Funcs(template.FuncMap{...}).Parse(reportTmpl).\nThe template uses .Assets, so the field must be exported: Assets []Asset."
+  }
+]

@@ -1,0 +1,64 @@
+[
+  {
+    "name": "041_interfaces",
+    "chapter": "04 Interfaces",
+    "mode": "run",
+    "output": "square 4.00\ncircle 3.14\nsquare 0.25\ntotal 7.39",
+    "hint": "Signatures must match exactly. Area has to return float64, not float32: `func (c Circle) Area() float64 { return math.Pi * c.R * c.R }`.\nAdd `func (c Circle) Name() string { return \"circle\" }`."
+  },
+  {
+    "name": "042_stringer",
+    "chapter": "04 Interfaces",
+    "mode": "run",
+    "output": "127.0.0.1\ndns: 8.8.8.8\n21.5°C",
+    "hint": "vet reports the recursive String call. Pass `float64(c)` to Sprintf so fmt doesn't call String again.\nIPAddr's String has a pointer receiver, so a plain IPAddr value isn't a Stringer. Use a value receiver: `func (ip IPAddr) String() string`."
+  },
+  {
+    "name": "043_type_assertion",
+    "chapter": "04 Interfaces",
+    "mode": "test",
+    "hint": "Use the comma-ok form: `s, ok := v.(string); return s, ok`.\nFor CloseIfCloser: `c, ok := v.(io.Closer)`. If !ok, return false, nil. Otherwise return true, c.Close()."
+  },
+  {
+    "name": "044_type_switch",
+    "chapter": "04 Interfaces",
+    "mode": "test",
+    "hint": "Bind the value: `switch x := v.(type)`, then use x in the cases.\nAdd `case nil:` (otherwise a nil interface falls through to default).\nPut `case error:` before `case fmt.Stringer:`, because the first matching case wins."
+  },
+  {
+    "name": "045_interface_embedding",
+    "chapter": "04 Interfaces",
+    "mode": "test",
+    "hint": "Embed the two interfaces: `type GetSetter interface { Getter; Setter }` (one per line).\nCopyKey only calls src.Get and dst.Set, so take `dst Setter, src Getter`."
+  },
+  {
+    "name": "046_reader",
+    "chapter": "04 Interfaces",
+    "mode": "test",
+    "hint": "`n, err := rr.r.Read(p)`, then loop over `p[:n]` only and replace each byte with rot13(b), then `return n, err`."
+  },
+  {
+    "name": "047_sorting",
+    "chapter": "04 Interfaces",
+    "mode": "test",
+    "hint": "Add `func (a ByAge) Swap(i, j int) { a[i], a[j] = a[j], a[i] }`.\nFor the tie-break, import \"cmp\" and \"strings\" and return `cmp.Or(cmp.Compare(a.Age, b.Age), strings.Compare(a.Name, b.Name))`."
+  },
+  {
+    "name": "048_nil_interface",
+    "chapter": "04 Interfaces",
+    "mode": "test",
+    "hint": "`return ferr` puts a (*FieldError, nil) pair into the error interface, and that is != nil. Return ferr only when it is non-nil, and `return nil` otherwise. Even simpler: return `&FieldError{...}` directly from each branch."
+  },
+  {
+    "name": "049_interface_check",
+    "chapter": "04 Interfaces",
+    "mode": "test",
+    "hint": "*Circle: `missing method Perimeter (have Perimiter)`. That's a typo, so rename the method.\nSquare: `method Area has pointer receiver`. Make it `func (s Square) Area() float64` so the value type Square has it too."
+  },
+  {
+    "name": "050_quiz_interfaces",
+    "chapter": "04 Interfaces",
+    "mode": "test",
+    "hint": "1. Num has `string()` but Expr needs `String()`. Capitalization matters.\n2. Mul.Eval has a pointer receiver, so the value Mul{} isn't an Expr. Use `(m Mul)`.\n3. CountNums: `switch e := e.(type)` so that e.L works inside the cases.\n4. CountNums needs a `case Neg:` that counts inside n.X.\n5. SortByValue compares strings (\"10\" < \"9\"). Compare a.Eval() and b.Eval()."
+  }
+]
