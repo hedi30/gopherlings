@@ -44,13 +44,19 @@ type Exercise struct {
 
 type Result struct {
 	OK     bool
-	Stage  string // which step failed: vet, gofmt, run, output, test
+	Stage  string // which step failed: compile, vet, gofmt, run, output, test
+	Title  string // the failure in one sentence
 	Output string // what to show the learner
+	Raw    string // the unprocessed tool output, if Output is a rewrite of it
 }
 
 var (
 	root      string
 	exercises []Exercise
+
+	// installedRoot is the course directory, set by install.sh through
+	// -ldflags so that the command works from any directory.
+	installedRoot string
 )
 
 // ---------- terminal helpers ----------
@@ -87,15 +93,39 @@ func findRoot() string {
 	for {
 		mod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 		if err == nil && bytes.HasPrefix(bytes.TrimSpace(mod), []byte("module gopherlings")) {
-			if st, err := os.Stat(filepath.Join(dir, "info")); err == nil && st.IsDir() {
+			if isDir(filepath.Join(dir, "info")) {
 				return dir
 			}
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			die("run me from inside the gopherlings repository (or set GOPHERLINGS_ROOT)")
+			break
 		}
 		dir = parent
+	}
+	if installedRoot == "" {
+		die("run me from inside the gopherlings directory, or run ./install.sh there once to use me from anywhere")
+	}
+	if !isDir(filepath.Join(installedRoot, "info")) {
+		die("the course is no longer in %s. Run ./install.sh in its new place", installedRoot)
+	}
+	return installedRoot
+}
+
+func isDir(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.IsDir()
+}
+
+// requireGo stops with a clear message when no usable Go is installed.
+// Otherwise every exercise would seem to fail, whatever the learner does.
+func requireGo() {
+	if _, err := exec.LookPath("go"); err != nil {
+		die("the go command was not found. Run ./install.sh in the gopherlings directory, or get Go from https://go.dev/dl/")
+	}
+	// With an older Go this downloads the version go.mod asks for.
+	if out, err := run(context.Background(), "go", "version"); err != nil {
+		die("this course needs a newer Go. Get it from https://go.dev/dl/\n\n%s", strings.TrimSpace(out))
 	}
 }
 
@@ -187,51 +217,117 @@ func goFiles(dir string) []string {
 	return out
 }
 
-func hasMarker(dir string) bool {
+// findMarker returns the file and line of the "// I AM NOT DONE" line in dir.
+func findMarker(dir string) (file string, line int, found bool) {
 	for _, f := range goFiles(dir) {
 		data, err := os.ReadFile(f)
-		if err == nil && bytes.Contains(data, []byte(marker)) {
-			return true
+		if err != nil {
+			continue
+		}
+		// Only a line that is exactly "// I AM NOT DONE" counts, so prose
+		// that mentions the marker does not block progress.
+		for i, l := range strings.Split(string(data), "\n") {
+			if strings.TrimSpace(l) == "// "+marker {
+				return f, i + 1, true
+			}
 		}
 	}
-	return false
+	return "", 0, false
 }
 
-func run(ctx context.Context, stdin string, name string, args ...string) (string, error) {
+func hasMarker(dir string) bool {
+	_, _, found := findMarker(dir)
+	return found
+}
+
+// cappedBuffer keeps the first part of the output, so that a program that
+// prints in an endless loop does not fill the memory.
+type cappedBuffer struct{ buf bytes.Buffer }
+
+func (b *cappedBuffer) Write(p []byte) (int, error) {
+	const limit = 1 << 20
+	if room := limit - b.buf.Len(); room > 0 {
+		b.buf.Write(p[:min(room, len(p))])
+	}
+	return len(p), nil
+}
+
+// run runs a tool in the repository root and returns everything it printed.
+// The output is never empty when err is not nil.
+func run(ctx context.Context, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
-	if stdin != "" {
-		cmd.Stdin = strings.NewReader(stdin)
-	}
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
+	var out cappedBuffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
 	cmd.WaitDelay = 2 * time.Second
 	err := cmd.Run()
+	s := out.buf.String()
 	if ctx.Err() == context.DeadlineExceeded {
-		return buf.String(), fmt.Errorf("timed out (is something stuck waiting forever? a deadlock?)")
+		err = fmt.Errorf("%s took too long and was stopped", name)
+		s += "\n" + err.Error()
+	} else if err != nil && strings.TrimSpace(s) == "" {
+		s = err.Error()
 	}
-	return buf.String(), err
+	return s, err
 }
 
-func runStdout(ctx context.Context, e Exercise, pkg string) (stdout, stderr string, err error) {
-	args := append([]string{"run", pkg}, e.Args...)
-	cmd := exec.CommandContext(ctx, "go", args...)
-	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
-	if e.Stdin != "" {
-		cmd.Stdin = strings.NewReader(e.Stdin)
+// runTimeout is how long a run-mode program may take.
+const runTimeout = 10 * time.Second
+
+// runProgram builds a run-mode exercise and runs it. It does not use go run,
+// because stopping go run would leave an endless program running.
+func runProgram(ctx context.Context, e Exercise, pkg string) Result {
+	tmp, err := os.MkdirTemp("", "gopherlings-")
+	if err != nil {
+		return Result{Stage: "run", Title: "Could not create a temporary directory", Output: err.Error()}
 	}
-	var o, eb bytes.Buffer
+	defer os.RemoveAll(tmp)
+	bin := filepath.Join(tmp, "program")
+	if out, err := run(ctx, "go", "build", "-o", bin, pkg); err != nil {
+		return Result{Stage: "compile", Title: "Go can't compile this yet", Output: reportProblems(e, out, true), Raw: out}
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, runTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, e.Args...)
+	cmd.Dir = root
+	cmd.Stdin = strings.NewReader(e.Stdin)
+	var o, eb cappedBuffer
 	cmd.Stdout = &o
 	cmd.Stderr = &eb
 	cmd.WaitDelay = 2 * time.Second
 	err = cmd.Run()
-	if ctx.Err() == context.DeadlineExceeded {
-		err = fmt.Errorf("timed out (is something stuck waiting forever? a deadlock?)")
+	stdout, stderr := o.buf.String(), eb.buf.String()
+
+	switch {
+	case ctx.Err() == context.DeadlineExceeded:
+		return Result{
+			Stage: "run",
+			Title: fmt.Sprintf("Your program never finished (stopped after %v)", runTimeout),
+			Output: explain("Look for a loop that never ends, or something that waits forever.") +
+				printedBefore("It printed:", stdout+stderr),
+			Raw: stdout + stderr,
+		}
+	case err != nil:
+		res := Result{Stage: "run", Raw: stdout + stderr + "\n" + err.Error()}
+		if before, crash, ok := reportCrash(e, stderr); ok {
+			res.Title = "Your program crashed"
+			res.Output = crash + printedBefore("Before the crash it printed:", stdout+before)
+		} else {
+			res.Title = "Your program stopped with an error (" + err.Error() + ")"
+			res.Output = printedBefore("It printed:", stdout+stderr)
+		}
+		return res
+	case normalize(stdout) != normalize(e.Output):
+		return Result{
+			Stage:  "output",
+			Title:  "It runs, but prints the wrong thing",
+			Output: reportOutput(e.Output, stdout) + printedBefore("It also printed to stderr:", stderr),
+			Raw:    stdout + stderr,
+		}
 	}
-	return o.String(), eb.String(), err
+	return Result{OK: true, Output: stdout + stderr}
 }
 
 func normalize(s string) string {
@@ -249,71 +345,53 @@ func check(e Exercise, base string) Result {
 		return Result{Stage: "missing", Output: fmt.Sprintf("%s does not exist", dir)}
 	}
 	pkg := "./" + base + "/" + e.Name
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	// Generous, because the first build on a new machine also compiles the
+	// standard library. The programs and tests have their own shorter limits.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	if out, err := run(ctx, "", "go", "vet", pkg+"/..."); err != nil {
-		return Result{Stage: "compile / vet", Output: out}
+	if out, err := run(ctx, "go", "vet", pkg+"/..."); err != nil {
+		return vetResult(ctx, e, pkg, out)
 	}
 	if e.Gofmt {
-		out, _ := run(ctx, "", "gofmt", "-l", dir)
-		if strings.TrimSpace(out) != "" {
-			diff, _ := run(ctx, "", "gofmt", "-d", dir)
-			return Result{Stage: "gofmt", Output: "these files are not gofmt-formatted:\n" + out + "\n" + diff}
+		files, err := run(ctx, "gofmt", "-l", dir)
+		if err != nil {
+			return Result{Stage: "gofmt", Title: "Could not run gofmt", Output: files}
+		}
+		if strings.TrimSpace(files) != "" {
+			diff, _ := run(ctx, "gofmt", "-d", dir)
+			return Result{Stage: "gofmt", Title: "It works, but it is not formatted", Output: reportGofmt(files, diff), Raw: diff}
 		}
 	}
 	switch e.Mode {
 	case "run":
-		stdout, stderr, err := runStdout(ctx, e, pkg)
-		if err != nil {
-			return Result{Stage: "run", Output: stdout + stderr + "\n" + err.Error()}
-		}
-		if normalize(stdout) != normalize(e.Output) {
-			return Result{Stage: "output", Output: outputDiff(e.Output, stdout)}
-		}
-		return Result{OK: true, Output: stdout + stderr}
+		return runProgram(ctx, e, pkg)
 	case "test":
 		args := []string{"test", "-count=1", "-timeout=45s"}
 		if e.Race {
 			args = append(args, "-race")
 		}
-		out, err := run(ctx, "", "go", append(args, pkg+"/...")...)
+		out, err := run(ctx, "go", append(args, pkg+"/...")...)
 		if err != nil {
-			return Result{Stage: "test", Output: out}
+			title, report := reportTests(e, out)
+			return Result{Stage: "test", Title: title, Output: report, Raw: out}
 		}
 		return Result{OK: true, Output: out}
 	}
-	return Result{Stage: "config", Output: "unknown mode " + e.Mode}
+	return Result{Stage: "config", Title: "This exercise is misconfigured", Output: "unknown mode " + e.Mode}
 }
 
-func outputDiff(want, got string) string {
-	w := strings.Split(normalize(want), "\n")
-	g := strings.Split(normalize(got), "\n")
-	var b strings.Builder
-	b.WriteString("Your program's output does not match.\n\n")
-	n := max(len(w), len(g))
-	for i := range n {
-		var wl, gl string
-		wok, gok := i < len(w), i < len(g)
-		if wok {
-			wl = w[i]
-		}
-		if gok {
-			gl = g[i]
-		}
-		switch {
-		case wok && gok && wl == gl:
-			b.WriteString(c(dim, "  "+wl) + "\n")
-		default:
-			if wok {
-				b.WriteString(c(green, "+ "+wl+"   (expected)") + "\n")
-			}
-			if gok {
-				b.WriteString(c(red, "- "+gl+"   (got)") + "\n")
-			}
-		}
+// vetResult explains a failed go vet, which is either a compile error or a
+// likely bug in code that does compile.
+func vetResult(ctx context.Context, e Exercise, pkg, vet string) Result {
+	// vet stops at the first compile error, go build lists them all.
+	if out, err := run(ctx, "go", "build", "-o", os.DevNull, pkg+"/..."); err != nil && len(parseProblems(out)) > 0 {
+		return Result{Stage: "compile", Title: "Go can't compile this yet", Output: reportProblems(e, out, true), Raw: out}
 	}
-	return b.String()
+	if len(parseProblems(vet)) > 0 && !strings.Contains(vet, "vet: ") {
+		return Result{Stage: "vet", Title: "It compiles, but go vet found a mistake", Output: reportProblems(e, vet, false), Raw: vet}
+	}
+	return Result{Stage: "compile", Title: "Go can't compile this yet", Output: reportProblems(e, vet, true), Raw: vet}
 }
 
 // tamperWarning reports test files that differ from the pristine ones in solutions/.
@@ -379,7 +457,7 @@ func mainFile(e Exercise) string {
 	return strings.Join(nonTest, ", ")
 }
 
-func render(e Exercise, idx int, res Result, done map[string]bool, showHint bool) {
+func render(e Exercise, idx int, res Result, done map[string]bool, showHint, showRaw bool) {
 	clearScreen()
 	fmt.Printf("%s  %s\n\n", c(bold+cyan, "gopherlings"), progressBar(countDone(done), len(exercises)))
 	fmt.Printf("%s %s  %s\n", c(bold, fmt.Sprintf("Exercise %d/%d:", idx+1, len(exercises))), c(bold, e.Name), c(dim, "("+e.Chapter+")"))
@@ -391,11 +469,9 @@ func render(e Exercise, idx int, res Result, done map[string]bool, showHint bool
 			fmt.Println()
 		}
 		fmt.Println(c(green+bold, "✓ It works!"))
-		fmt.Printf("When you have read the comments and you are ready, delete the line %s to move on.\n",
-			c(yellow, "// "+marker))
+		fmt.Println(markerNote(e))
 	} else {
-		fmt.Printf("%s %s\n\n", c(red+bold, "✗ Not yet:"), c(red, res.Stage))
-		fmt.Println(strings.TrimRight(res.Output, "\n"))
+		printFailure(res, showRaw)
 	}
 	if w := tamperWarning(e); w != "" {
 		fmt.Println("\n" + w)
@@ -403,7 +479,27 @@ func render(e Exercise, idx int, res Result, done map[string]bool, showHint bool
 	if showHint {
 		fmt.Printf("\n%s\n%s\n", c(yellow+bold, "Hint:"), e.Hint)
 	}
-	fmt.Printf("\n%s\n", c(dim, "Save the file to re-check.  Commands (then Enter): h hint · l list · r rerun · q quit"))
+	fmt.Printf("\n%s\n", c(dim, "Save the file to re-check.  Type a letter, then Enter: h hint · v Go's own output · l list · r rerun · q quit"))
+}
+
+func printFailure(res Result, showRaw bool) {
+	fmt.Printf("%s\n\n", c(red+bold, "✗ "+res.Title))
+	fmt.Println(strings.TrimRight(res.Output, "\n"))
+	if showRaw && res.Raw != "" {
+		fmt.Printf("\n%s\n%s\n", c(bold, "Go's own output:"), strings.TrimRight(res.Raw, "\n"))
+	}
+}
+
+// markerNote says which line to delete to finish an exercise that passes.
+func markerNote(e Exercise) string {
+	f, line, found := findMarker(filepath.Join(root, "exercises", e.Name))
+	if !found {
+		return ""
+	}
+	if rel, err := filepath.Rel(root, f); err == nil {
+		f = rel
+	}
+	return fmt.Sprintf("To move on, delete line %d of %s and save:\n\n    %s", line, f, c(yellow, "// "+marker))
 }
 
 // ---------- watch mode ----------
@@ -442,13 +538,14 @@ func watch() {
 		}
 		e := exercises[idx]
 		dir := filepath.Join(root, "exercises", e.Name)
-		showHint := false
+		showHint, showRaw := false, false
 
 		for {
 			fmt.Printf("\r%s", c(dim, "checking "+e.Name+"..."))
+			// Taken before the check, so a save during a slow check counts.
+			snap := snapshot(dir)
 			res := check(e, "exercises")
-			marked := hasMarker(dir)
-			if res.OK && !marked {
+			if res.OK && !hasMarker(dir) {
 				done[e.Name] = true
 				saveState(done)
 				clearScreen()
@@ -459,12 +556,8 @@ func watch() {
 				time.Sleep(1200 * time.Millisecond)
 				break
 			}
-			if !res.OK && marked {
-				res.Output += "\n" + c(dim, "(this file still has the `// "+marker+"` line: delete it once it works)")
-			}
-			render(e, idx, res, done, showHint)
+			render(e, idx, res, done, showHint, showRaw)
 
-			snap := snapshot(dir)
 			tick := time.NewTicker(300 * time.Millisecond)
 		wait:
 			for {
@@ -482,7 +575,10 @@ func watch() {
 					switch l {
 					case "h", "hint":
 						showHint = !showHint
-						render(e, idx, res, done, showHint)
+						render(e, idx, res, done, showHint, showRaw)
+					case "v", "verbose":
+						showRaw = !showRaw
+						render(e, idx, res, done, showHint, showRaw)
 					case "l", "list":
 						clearScreen()
 						list(done, idx)
@@ -494,7 +590,7 @@ func watch() {
 						fmt.Println("bye! run gopherlings again to pick up where you left off.")
 						return
 					default:
-						fmt.Println(c(dim, "unknown command; h hint · l list · r rerun · q quit"))
+						fmt.Println(c(dim, "unknown command; h hint · v Go's own output · l list · r rerun · q quit"))
 					}
 				}
 			}
@@ -562,13 +658,14 @@ func cmdRun(arg string) {
 	done := loadState()
 	_, e := lookup(arg, done)
 	res := check(e, "exercises")
-	fmt.Println(strings.TrimRight(res.Output, "\n"))
 	if !res.OK {
-		fmt.Println(c(red+bold, "✗ "+e.Name+": "+res.Stage))
+		fmt.Println(c(bold, e.Name))
+		printFailure(res, false)
 		os.Exit(1)
 	}
-	if hasMarker(filepath.Join(root, "exercises", e.Name)) {
-		fmt.Println(c(yellow, "✓ "+e.Name+" passes, but still has the `// "+marker+"` line"))
+	fmt.Println(strings.TrimRight(res.Output, "\n"))
+	if note := markerNote(e); note != "" {
+		fmt.Printf("%s\n%s\n", c(green+bold, "✓ "+e.Name+" works!"), note)
 		return
 	}
 	done[e.Name] = true
@@ -624,9 +721,9 @@ func cmdReset(arg string) {
 	done := loadState()
 	_, e := lookup(arg, done)
 	path := filepath.Join("exercises", e.Name)
-	out, err := run(context.Background(), "", "git", "checkout", "pristine", "--", path)
+	out, err := run(context.Background(), "git", "checkout", "pristine", "--", path)
 	if err != nil {
-		die("could not restore %s from the `pristine` git tag:\n%s", path, out)
+		die("could not restore %s from the `pristine` git tag. Run `git fetch --tags` and try again.\n\n%s", path, out)
 	}
 	delete(done, e.Name)
 	saveState(done)
@@ -776,6 +873,10 @@ func main() {
 			return args[i]
 		}
 		return ""
+	}
+	switch arg(0) {
+	case "", "watch", "run", "verify", "dev":
+		requireGo()
 	}
 	switch arg(0) {
 	case "", "watch":

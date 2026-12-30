@@ -39,7 +39,8 @@ solutions/NNN_snake_name/...    the same files, fixed
 ```
 
 The runner checks, in order: `go vet ./<dir>/...` (this also catches compile errors), then gofmt if requested.
-After that, either `go run` and compare stdout, or `go test -count=1 [-race] ./<dir>/...`. The timeout is 45s.
+After that, it either builds and runs the program and compares stdout (10s limit),
+or runs `go test -count=1 [-race] ./<dir>/...` (45s limit).
 
 ## Rules for a good exercise
 
